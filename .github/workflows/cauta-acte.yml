@@ -1,0 +1,41 @@
+name: Caută acte noi
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: cauta-acte
+  cancel-in-progress: false
+
+jobs:
+  cauta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Caută pe Portalul legislativ
+        id: robot
+        run: python robot/cauta_acte.py
+      - name: Deschide un mesaj cu actele găsite
+        if: steps.robot.outputs.gasite && steps.robot.outputs.gasite != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create legislatie --color 2952E3 --description "Acte noi de verificat" --force
+          gh issue create --title "Acte noi de verificat – $(date +%d.%m.%Y)" --body-file candidati.md --label legislatie
+      - name: Păstrează locul unde a rămas robotul
+        run: |
+          git config user.name "robot-contadesk"
+          git config user.email "robot-contadesk@users.noreply.github.com"
+          git add robot/stare.json
+          git diff --cached --quiet || git commit -m "Robot: verificare $(date +%d.%m.%Y)"
+          git push
