@@ -1,0 +1,31 @@
+name: Publică lista
+
+on:
+  push:
+    branches: [main]
+    paths: [noutati.json]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  semneaza:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Verifică și semnează noutati.json
+        env:
+          NOUTATI_CHEIE: ${{ secrets.NOUTATI_CHEIE }}
+        run: python robot/semneaza.py noutati.json noutati.semnat.json
+      - name: Publică noutati.semnat.json
+        run: |
+          git config user.name "robot-contadesk"
+          git config user.email "robot-contadesk@users.noreply.github.com"
+          git add noutati.semnat.json
+          git diff --cached --quiet || git commit -m "Publică lista semnată"
+          git push
